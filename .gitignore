@@ -1,0 +1,13 @@
+config.ini
+__pycache__/
+*.pyc
+*.pyo
+.env
+venv/
+.venv/
+logs/
+storage/
+*.egg-info/
+dist/
+build/
+.pytest_cache/

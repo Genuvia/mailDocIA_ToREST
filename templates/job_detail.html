@@ -1,0 +1,221 @@
+{% extends "base.html" %}
+{% block title %}Job #{{ job.id }} — PDF Mail Processor{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <a href="/jobs" class="text-decoration-none text-muted small">&larr; Volver a jobs</a>
+    <h4 class="mb-0 mt-1">
+      Job #{{ job.id }}
+      <span class="badge bg-{{ JobStatus.BADGE_CLASS.get(job.status, 'secondary') }} fs-6">
+        {{ JobStatus.LABELS.get(job.status, job.status) }}
+      </span>
+      {% if job.simulate %}<span class="badge bg-warning text-dark">SIMULADO</span>{% endif %}
+    </h4>
+  </div>
+  <div class="d-flex gap-2">
+    <form action="/jobs/{{ job.id }}/reprocess" method="POST">
+      <button class="btn btn-sm btn-outline-primary" onclick="return confirm('¿Reprocesar el job completo desde cero?')">
+        Reprocesar completo
+      </button>
+    </form>
+    <form action="/jobs/{{ job.id }}/regenerate-json" method="POST">
+      <button class="btn btn-sm btn-outline-warning" onclick="return confirm('¿Regenerar JSON usando el texto ya extraído?')">
+        Regenerar JSON
+      </button>
+    </form>
+    <form action="/jobs/{{ job.id }}/resend-api" method="POST">
+      <button class="btn btn-sm btn-outline-danger" onclick="return confirm('¿Reenviar payload a la API?')">
+        Reenviar API
+      </button>
+    </form>
+  </div>
+</div>
+
+<!-- Metadata -->
+<div class="row g-3 mb-3">
+  <div class="col-md-6">
+    <div class="card h-100">
+      <div class="card-header fw-semibold">Información del job</div>
+      <div class="card-body">
+        <dl class="row small mb-0">
+          <dt class="col-5">Archivo</dt><dd class="col-7">{{ job.uploaded_file_name or '-' }}</dd>
+          <dt class="col-5">Origen</dt><dd class="col-7">{{ job.source_type }}</dd>
+          <dt class="col-5">Paso actual</dt><dd class="col-7">{{ job.current_step or '-' }}</dd>
+          <dt class="col-5">Método extracción</dt><dd class="col-7">{{ job.text_extraction_method or '-' }}</dd>
+          <dt class="col-5">Intentos</dt><dd class="col-7">{{ job.attempts_count or 0 }}</dd>
+          <dt class="col-5">Creado</dt><dd class="col-7">{{ format_dt(job.created_at) }}</dd>
+          <dt class="col-5">Iniciado</dt><dd class="col-7">{{ format_dt(job.started_at) }}</dd>
+          <dt class="col-5">Finalizado</dt><dd class="col-7">{{ format_dt(job.finished_at) }}</dd>
+          {% if job.sha256_hash %}
+          <dt class="col-5">SHA-256</dt><dd class="col-7 text-truncate font-monospace" style="font-size:10px">{{ job.sha256_hash }}</dd>
+          {% endif %}
+          {% if job.last_error %}
+          <dt class="col-5 text-danger">Último error</dt><dd class="col-7 text-danger">{{ job.last_error }}</dd>
+          {% endif %}
+          {% if job.is_duplicate %}
+          <dt class="col-5">Duplicado de</dt><dd class="col-7"><a href="/jobs/{{ job.duplicate_of_job_id }}">Job #{{ job.duplicate_of_job_id }}</a></dd>
+          {% endif %}
+        </dl>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card h-100">
+      <div class="card-header fw-semibold">Respuesta API</div>
+      <div class="card-body">
+        {% if job.api_response_status %}
+          <span class="badge bg-{% if job.api_response_status < 300 %}success{% else %}danger{% endif %} mb-2">
+            HTTP {{ job.api_response_status }}
+          </span>
+          <pre class="bg-light p-2 rounded small" style="max-height:150px;overflow:auto">{{ job.api_response_body or '-' }}</pre>
+        {% else %}
+          <span class="text-muted">Sin respuesta API aún</span>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Validación -->
+{% if validation_errors or warnings %}
+<div class="row g-3 mb-3">
+  {% if validation_errors %}
+  <div class="col-md-6">
+    <div class="card border-danger">
+      <div class="card-header text-danger fw-semibold">Errores de validación</div>
+      <ul class="list-group list-group-flush">
+        {% for e in validation_errors %}
+        <li class="list-group-item list-group-item-danger small">{{ e }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+  {% endif %}
+  {% if warnings %}
+  <div class="col-md-6">
+    <div class="card border-warning">
+      <div class="card-header text-warning fw-semibold">Advertencias</div>
+      <ul class="list-group list-group-flush">
+        {% for w in warnings %}
+        <li class="list-group-item list-group-item-warning small">{{ w }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+
+<!-- Acordeones de datos -->
+<div class="accordion" id="jobAccordion">
+
+  <!-- Texto extraído -->
+  <div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseText">
+        Texto extraído ({{ job.text_extraction_method or 'N/A' }})
+        {% if job.extracted_text %}<span class="badge bg-secondary ms-2">{{ job.extracted_text | length }} chars</span>{% endif %}
+      </button>
+    </h2>
+    <div id="collapseText" class="accordion-collapse collapse">
+      <div class="accordion-body">
+        <pre class="bg-light p-3 rounded small" style="max-height:300px;overflow:auto;white-space:pre-wrap">{{ job.extracted_text or 'Sin texto extraído' }}</pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- JSON generado -->
+  <div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseJson">
+        JSON generado por LLM
+      </button>
+    </h2>
+    <div id="collapseJson" class="accordion-collapse collapse">
+      <div class="accordion-body">
+        <pre class="bg-light p-3 rounded small" style="max-height:400px;overflow:auto">{{ generated_json_pretty or 'Sin JSON generado' }}</pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- Payload final -->
+  <div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapsePayload">
+        Payload final enviado a la API
+      </button>
+    </h2>
+    <div id="collapsePayload" class="accordion-collapse collapse">
+      <div class="accordion-body">
+        <pre class="bg-light p-3 rounded small" style="max-height:400px;overflow:auto">{{ final_payload_pretty or 'Sin payload' }}</pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- Prompt LLM -->
+  <div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapsePrompt">
+        Prompt enviado al LLM
+      </button>
+    </h2>
+    <div id="collapsePrompt" class="accordion-collapse collapse">
+      <div class="accordion-body">
+        <pre class="bg-light p-3 rounded small" style="max-height:400px;overflow:auto;white-space:pre-wrap">{{ job.llm_prompt or 'Sin prompt' }}</pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- Raw response LLM -->
+  <div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseRaw">
+        Respuesta raw del LLM
+      </button>
+    </h2>
+    <div id="collapseRaw" class="accordion-collapse collapse">
+      <div class="accordion-body">
+        <pre class="bg-light p-3 rounded small" style="max-height:300px;overflow:auto;white-space:pre-wrap">{{ job.llm_raw_response or 'Sin respuesta' }}</pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- Audit log -->
+  <div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseAudit">
+        Log de auditoría ({{ audit_logs | length }} eventos)
+      </button>
+    </h2>
+    <div id="collapseAudit" class="accordion-collapse collapse">
+      <div class="accordion-body p-0">
+        <table class="table table-sm small mb-0">
+          <thead class="table-light">
+            <tr><th>Fecha</th><th>Acción</th><th>Detalle</th></tr>
+          </thead>
+          <tbody>
+            {% for al in audit_logs %}
+            <tr>
+              <td class="text-muted">{{ al.created_at.strftime('%d/%m %H:%M:%S') if al.created_at else '-' }}</td>
+              <td>{{ al.action }}</td>
+              <td class="text-muted font-monospace" style="font-size:11px">{{ al.detail_json or '' }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" class="text-center text-muted">Sin eventos</td></tr>
+            {% endfor %}
+            {% if job.api_response_status and not (audit_logs | selectattr('action', 'equalto', 'api_response') | list) %}
+            <tr class="table-info">
+              <td class="text-muted">{{ job.finished_at.strftime('%d/%m %H:%M:%S') if job.finished_at else '-' }}</td>
+              <td><strong>api_response</strong></td>
+              <td class="font-monospace" style="font-size:11px">HTTP {{ job.api_response_status }} — {{ job.api_response_body[:300] if job.api_response_body else '' }}{% if job.api_response_body and job.api_response_body | length > 300 %}…{% endif %}</td>
+            </tr>
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}Prueba Manual — PDF Mail Processor{% endblock %}
+
+{% block content %}
+<h4 class="mb-3">Prueba Manual</h4>
+
+<div class="row g-3">
+  <div class="col-md-6">
+    <div class="card">
+      <div class="card-header fw-semibold">Subir PDF para procesar</div>
+      <div class="card-body">
+        <p class="text-muted small">
+          Subí un PDF para correr el pipeline completo: extracción de texto → LLM → validación → envío a API.
+        </p>
+        <form method="POST" action="/manual-test" enctype="multipart/form-data">
+          <div class="mb-3">
+            <label class="form-label" for="pdf_file">Archivo PDF</label>
+            <input
+              type="file"
+              class="form-control"
+              id="pdf_file"
+              name="pdf_file"
+              accept=".pdf,application/pdf"
+              required
+            >
+            <div class="form-text">Solo archivos PDF. Tamaño máximo configurado en opciones generales.</div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label">Modo de envío</label>
+            <div>
+              <div class="form-check form-check-inline">
+                <input class="form-check-input" type="radio" name="send_mode" id="modeSimulate" value="simulate"
+                  {% if default_mode == 'simulate' %}checked{% endif %}>
+                <label class="form-check-label" for="modeSimulate">
+                  Simular (no envía a la API)
+                </label>
+              </div>
+              {% if allow_real %}
+              <div class="form-check form-check-inline">
+                <input class="form-check-input" type="radio" name="send_mode" id="modeReal" value="real"
+                  {% if default_mode == 'real' %}checked{% endif %}>
+                <label class="form-check-label" for="modeReal">
+                  Envío real a la API
+                </label>
+              </div>
+              {% else %}
+              <div class="form-text text-warning">El envío real está deshabilitado en la configuración.</div>
+              {% endif %}
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <div class="form-check form-switch">
+              <input class="form-check-input" type="checkbox" id="skipDuplicate" name="skip_duplicate" value="true">
+              <label class="form-check-label" for="skipDuplicate">
+                Ignorar detección de duplicados
+              </label>
+            </div>
+            <div class="form-check form-switch mt-2">
+              <input class="form-check-input" type="checkbox" id="skipAudit" name="skip_audit" value="true">
+              <label class="form-check-label" for="skipAudit">
+                No registrar en auditoría
+              </label>
+            </div>
+            <div class="form-text">Útil para pruebas rápidas sin llenar el log de auditoría.</div>
+          </div>
+
+          <button type="submit" class="btn btn-primary" id="submitBtn">
+            Procesar PDF
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-6">
+    <div class="card">
+      <div class="card-header fw-semibold">¿Qué hace el pipeline?</div>
+      <div class="card-body">
+        <ol class="small">
+          <li>Guarda el PDF en disco y calcula su SHA-256</li>
+          <li>Verifica si es un duplicado</li>
+          <li>Extrae texto directamente con PyMuPDF</li>
+          <li>Si el texto no es usable, aplica OCR con PaddleOCR</li>
+          <li>Envía el texto al LLM (OpenAI) con el schema configurado</li>
+          <li>Parsea y valida el JSON resultante</li>
+          <li>Construye el payload según la configuración de API</li>
+          <li>Envía el payload (o simula el envío)</li>
+          <li>Registra el resultado en la auditoría</li>
+        </ol>
+        <p class="text-muted small mb-0">
+          Al finalizar serás redirigido al detalle del job con todos los resultados.
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.querySelector('form').addEventListener('submit', function() {
+  const btn = document.getElementById('submitBtn');
+  btn.disabled = true;
+  btn.textContent = 'Procesando...';
+});
+</script>
+{% endblock %}

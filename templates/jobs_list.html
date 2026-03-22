@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+{% block title %}Jobs — PDF Mail Processor{% endblock %}
+
+{% block content %}
+
+<!-- Header -->
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <div class="page-title"><i class="bi bi-list-task me-2 text-primary"></i>Jobs
+      <span class="badge bg-secondary ms-1 fs-6">{{ total }}</span>
+    </div>
+    <div class="text-muted small">Historial completo del pipeline</div>
+  </div>
+  <a href="/manual-test" class="btn btn-primary btn-sm"><i class="bi bi-upload me-1"></i>Subir PDF</a>
+</div>
+
+<!-- Filter bar -->
+<div class="filter-bar mb-3">
+  <form method="GET" action="/jobs" class="row g-2 align-items-end">
+    <input type="hidden" name="status_group" id="statusGroupInput" value="">
+    <div class="col-auto">
+      <label class="form-label small mb-1 fw-semibold">Estado</label>
+      <select name="status" class="form-select form-select-sm" style="min-width:160px" onchange="document.getElementById('statusGroupInput').value=''">
+        <option value="">
+          {% if status_group == 'error' %}⚠ Todos los errores
+          {% elif status_group == 'success' %}✓ Todos los exitosos
+          {% elif status_group == 'pending' %}⏳ Pendientes/Procesando
+          {% elif status_group == 'duplicate' %}🔁 Duplicados
+          {% else %}Todos los estados{% endif %}
+        </option>
+        {% for s in all_statuses %}
+          <option value="{{ s }}" {% if s == status_filter %}selected{% endif %}>
+            {{ JobStatus.LABELS.get(s, s) }}
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-auto">
+      <label class="form-label small mb-1 fw-semibold">Origen</label>
+      <select name="source_type" class="form-select form-select-sm">
+        <option value="">Todos</option>
+        <option value="email" {% if source_filter == 'email' %}selected{% endif %}>
+          <i class="bi bi-envelope"></i> Email
+        </option>
+        <option value="manual" {% if source_filter == 'manual' %}selected{% endif %}>Manual</option>
+      </select>
+    </div>
+    <div class="col-auto">
+      <label class="form-label small mb-1 fw-semibold">Desde</label>
+      <input type="date" name="date_from" class="form-control form-control-sm" value="{{ date_from or '' }}">
+    </div>
+    <div class="col-auto">
+      <label class="form-label small mb-1 fw-semibold">Hasta</label>
+      <input type="date" name="date_to" class="form-control form-control-sm" value="{{ date_to or '' }}">
+    </div>
+    <div class="col-auto">
+      <label class="form-label small mb-1 fw-semibold">Buscar</label>
+      <input type="text" name="search" class="form-control form-control-sm" placeholder="Nombre de archivo..." value="{{ search }}" style="min-width:180px">
+    </div>
+    <div class="col-auto d-flex gap-1 align-items-end">
+      <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-search me-1"></i>Filtrar</button>
+      <a href="/jobs" class="btn btn-sm btn-outline-secondary"><i class="bi bi-x me-1"></i>Limpiar</a>
+    </div>
+  </form>
+</div>
+
+<!-- Table -->
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-sm table-hover mb-0">
+      <thead>
+        <tr>
+          <th style="width:50px">#</th>
+          <th style="width:130px">Fecha</th>
+          <th style="width:80px">Origen</th>
+          <th>Archivo</th>
+          <th style="width:160px">Estado</th>
+          <th style="width:130px">Paso</th>
+          <th style="width:80px">Extracción</th>
+          <th style="width:70px">API</th>
+          <th style="width:60px">Sim.</th>
+          <th style="width:60px"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for job in jobs %}
+        <tr class="row-link" onclick="location.href='/jobs/{{ job.id }}'">
+          <td class="text-muted">{{ job.id }}</td>
+          <td class="text-muted small">{{ job.created_at.strftime('%d/%m/%Y %H:%M') if job.created_at else '-' }}</td>
+          <td>
+            <span class="badge {% if job.source_type == 'email' %}bg-info{% else %}bg-secondary{% endif %}">
+              <i class="bi {% if job.source_type == 'email' %}bi-envelope{% else %}bi-upload{% endif %}"></i>
+              {{ job.source_type }}
+            </span>
+          </td>
+          <td class="text-truncate" style="max-width:220px" title="{{ job.uploaded_file_name }}">
+            <i class="bi bi-file-earmark-pdf text-danger me-1"></i>{{ job.uploaded_file_name or '-' }}
+          </td>
+          <td>
+            <span class="badge bg-{{ JobStatus.BADGE_CLASS.get(job.status, 'secondary') }}">
+              {% set icons = {
+                'completed': 'bi-check-circle',
+                'completed_with_warnings': 'bi-check-circle-fill',
+                'pending': 'bi-clock',
+                'processing': 'bi-gear',
+                'validation_error': 'bi-exclamation-triangle',
+                'processing_error': 'bi-x-circle',
+                'delivery_error': 'bi-wifi-off',
+                'duplicate': 'bi-copy',
+                'cancelled': 'bi-dash-circle'
+              } %}
+              <i class="bi {{ icons.get(job.status, 'bi-circle') }} me-1"></i>
+              {{ JobStatus.LABELS.get(job.status, job.status) }}
+            </span>
+          </td>
+          <td class="small text-muted">{{ job.current_step or '-' }}</td>
+          <td class="small">
+            {% if job.text_extraction_method %}
+              <span class="badge bg-light text-dark border">{{ job.text_extraction_method }}</span>
+            {% else %}-{% endif %}
+          </td>
+          <td class="small text-center">
+            {% if job.api_response_status %}
+              <span class="badge bg-{% if job.api_response_status < 300 %}success{% else %}danger{% endif %}">
+                {{ job.api_response_status }}
+              </span>
+            {% else %}
+              <span class="text-muted">—</span>
+            {% endif %}
+          </td>
+          <td class="text-center small">
+            {% if job.simulate %}
+              <span class="badge bg-warning text-dark">SIM</span>
+            {% else %}—{% endif %}
+          </td>
+          <td>
+            <a href="/jobs/{{ job.id }}" class="btn btn-xs btn-outline-secondary" onclick="event.stopPropagation()">
+              <i class="bi bi-eye"></i>
+            </a>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="10" class="text-center text-muted py-5">
+            <i class="bi bi-search fs-3 d-block mb-2 opacity-25"></i>
+            Sin resultados para los filtros aplicados
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Pagination -->
+{% if total_pages > 1 %}
+<nav class="mt-3 d-flex align-items-center gap-3">
+  <div class="text-muted small">Página {{ page }} de {{ total_pages }} ({{ total }} jobs)</div>
+  <ul class="pagination pagination-sm mb-0">
+    {% if page > 1 %}
+    <li class="page-item">
+      <a class="page-link" href="/jobs?page={{ page-1 }}&status={{ status_filter }}&source_type={{ source_filter }}&search={{ search }}&date_from={{ date_from or '' }}&date_to={{ date_to or '' }}">
+        <i class="bi bi-chevron-left"></i>
+      </a>
+    </li>
+    {% endif %}
+    {% for p in range([1, page-2]|max, [total_pages+1, page+3]|min) %}
+    <li class="page-item {% if p == page %}active{% endif %}">
+      <a class="page-link" href="/jobs?page={{ p }}&status={{ status_filter }}&source_type={{ source_filter }}&search={{ search }}&date_from={{ date_from or '' }}&date_to={{ date_to or '' }}">{{ p }}</a>
+    </li>
+    {% endfor %}
+    {% if page < total_pages %}
+    <li class="page-item">
+      <a class="page-link" href="/jobs?page={{ page+1 }}&status={{ status_filter }}&source_type={{ source_filter }}&search={{ search }}&date_from={{ date_from or '' }}&date_to={{ date_to or '' }}">
+        <i class="bi bi-chevron-right"></i>
+      </a>
+    </li>
+    {% endif %}
+  </ul>
+</nav>
+{% endif %}
+
+{% endblock %}

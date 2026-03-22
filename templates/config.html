@@ -1,0 +1,609 @@
+{% extends "base.html" %}
+{% block title %}Configuración — PDF Mail Processor{% endblock %}
+
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <div class="page-title"><i class="bi bi-gear me-2 text-primary"></i>Configuración Global</div>
+    <div class="text-muted small">IMAP · SMTP · API REST · Notificaciones · Perfil de documento · General</div>
+  </div>
+  <button type="button" class="btn btn-primary" onclick="submitConfig()">
+    <i class="bi bi-floppy me-1"></i>Guardar todo
+  </button>
+</div>
+
+<!-- Hidden form that actually posts -->
+<form method="POST" action="/config" id="masterForm">
+  <input type="hidden" name="config_json" id="configJsonHidden">
+</form>
+
+<!-- Tabs -->
+<ul class="nav nav-tabs mb-0" id="configTabs" role="tablist">
+  <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#tabImap"><i class="bi bi-envelope-arrow-down me-1"></i>IMAP</a></li>
+  <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tabSmtp"><i class="bi bi-envelope-arrow-up me-1"></i>SMTP</a></li>
+  <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tabApi"><i class="bi bi-plug me-1"></i>API REST</a></li>
+  <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tabNotif"><i class="bi bi-bell me-1"></i>Notificaciones</a></li>
+  <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tabProfile"><i class="bi bi-file-earmark-text me-1"></i>Perfil documento</a></li>
+  <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tabGeneral"><i class="bi bi-sliders me-1"></i>General</a></li>
+  <li class="nav-item"><a class="nav-link text-muted" data-bs-toggle="tab" href="#tabJson"><i class="bi bi-braces me-1"></i>JSON avanzado</a></li>
+</ul>
+
+<div class="card border-top-0 rounded-0 rounded-bottom">
+  <div class="card-body p-4">
+    <div class="tab-content">
+
+      <!-- ==================== IMAP ==================== -->
+      <div class="tab-pane fade show active config-tab-pane" id="tabImap">
+        {% set mc = config.get('mail_config', {}) %}
+        <div class="config-section-title"><i class="bi bi-server me-1"></i>Servidor de entrada de correo (IMAP)</div>
+        <div class="row g-3">
+          <div class="col-md-5">
+            <label class="form-label">Servidor IMAP <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" id="imap_host" value="{{ mc.get('imap_host','') }}" placeholder="c2800164.ferozo.com">
+          </div>
+          <div class="col-md-2">
+            <label class="form-label">Puerto</label>
+            <input type="number" class="form-control" id="imap_port" value="{{ mc.get('imap_port', 993) }}">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">SSL / TLS</label>
+            <select class="form-select" id="imap_use_ssl">
+              <option value="true" {% if mc.get('imap_use_ssl', True) %}selected{% endif %}>SSL (recomendado)</option>
+              <option value="false" {% if not mc.get('imap_use_ssl', True) %}selected{% endif %}>Sin SSL</option>
+            </select>
+          </div>
+          <div class="col-md-2">
+            <label class="form-label">Marcar como leído</label>
+            <select class="form-select" id="mark_as_read">
+              <option value="true" {% if mc.get('mark_as_read_after_processing', True) %}selected{% endif %}>Sí</option>
+              <option value="false" {% if not mc.get('mark_as_read_after_processing', True) %}selected{% endif %}>No</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Usuario / Email <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" id="imap_username" value="{{ mc.get('imap_username','') }}" placeholder="casilla@dominio.com">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Contraseña <small class="text-muted">(vacío = no cambiar)</small></label>
+            <input type="password" class="form-control" id="imap_password" placeholder="••••••••" autocomplete="new-password">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Carpeta a leer</label>
+            <input type="text" class="form-control" id="imap_folder" value="{{ mc.get('imap_folder','INBOX') }}">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Carpeta de procesados</label>
+            <input type="text" class="form-control" id="imap_processed_folder" value="{{ mc.get('processed_folder_name','') }}" placeholder="Procesados (opcional)">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Carpeta de errores</label>
+            <input type="text" class="form-control" id="imap_error_folder" value="{{ mc.get('error_folder_name','') }}" placeholder="Errores (opcional)">
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== SMTP ==================== -->
+      <div class="tab-pane fade config-tab-pane" id="tabSmtp">
+        {% set sc = config.get('smtp_config', {}) %}
+        <div class="config-section-title"><i class="bi bi-send me-1"></i>Servidor de salida de correo (SMTP)</div>
+        <div class="row g-3">
+          <div class="col-md-5">
+            <label class="form-label">Servidor SMTP <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" id="smtp_host" value="{{ sc.get('smtp_host','') }}" placeholder="c2800164.ferozo.com">
+          </div>
+          <div class="col-md-2">
+            <label class="form-label">Puerto</label>
+            <input type="number" class="form-control" id="smtp_port" value="{{ sc.get('smtp_port', 465) }}">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">SSL / TLS</label>
+            <select class="form-select" id="smtp_use_ssl">
+              <option value="true" {% if sc.get('smtp_use_ssl', True) %}selected{% endif %}>SSL (puerto 465)</option>
+              <option value="false" {% if not sc.get('smtp_use_ssl', True) %}selected{% endif %}>STARTTLS (puerto 587)</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Usuario <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" id="smtp_username" value="{{ sc.get('smtp_username','') }}">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Contraseña <small class="text-muted">(vacío = no cambiar)</small></label>
+            <input type="password" class="form-control" id="smtp_password" placeholder="••••••••" autocomplete="new-password">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Remitente (From)</label>
+            <input type="text" class="form-control" id="smtp_from_email" value="{{ sc.get('from_email','') }}" placeholder="noreply@dominio.com">
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== API REST ==================== -->
+      <div class="tab-pane fade config-tab-pane" id="tabApi">
+        {% set ac = config.get('api_config', {}) %}
+        {% set auth_c = ac.get('auth_config', {}) %}
+        <div class="config-section-title"><i class="bi bi-cloud-upload me-1"></i>Conexión con la API REST de destino</div>
+        <div class="row g-3">
+          <div class="col-md-5">
+            <label class="form-label">URL base <span class="text-danger">*</span></label>
+            <input type="text" class="form-control font-monospace" id="api_base_url" value="{{ ac.get('base_url','') }}" placeholder="http://host:puerto">
+          </div>
+          <div class="col-md-5">
+            <label class="form-label">Endpoint path</label>
+            <input type="text" class="form-control font-monospace" id="api_endpoint_path" value="{{ ac.get('endpoint_path','') }}" placeholder="/jderest/v3/orchestrator/ORCH_NAME">
+            <div class="form-text">URL final = base_url + endpoint_path</div>
+          </div>
+          <div class="col-md-2">
+            <label class="form-label">Método HTTP</label>
+            <select class="form-select" id="api_http_method">
+              <option value="POST" {% if ac.get('http_method','POST') == 'POST' %}selected{% endif %}>POST</option>
+              <option value="PUT" {% if ac.get('http_method') == 'PUT' %}selected{% endif %}>PUT</option>
+              <option value="PATCH" {% if ac.get('http_method') == 'PATCH' %}selected{% endif %}>PATCH</option>
+              <option value="GET" {% if ac.get('http_method') == 'GET' %}selected{% endif %}>GET</option>
+            </select>
+          </div>
+
+          <div class="col-md-3">
+            <label class="form-label">Tipo de autenticación</label>
+            <select class="form-select" id="api_auth_type" onchange="updateAuthFields()">
+              <option value="none" {% if ac.get('auth_type','none') == 'none' %}selected{% endif %}>Sin auth</option>
+              <option value="basic" {% if ac.get('auth_type') == 'basic' %}selected{% endif %}>Basic Auth</option>
+              <option value="bearer" {% if ac.get('auth_type') == 'bearer' %}selected{% endif %}>Bearer Token</option>
+              <option value="api_key_header" {% if ac.get('auth_type') == 'api_key_header' %}selected{% endif %}>API Key (header)</option>
+              <option value="api_key_query" {% if ac.get('auth_type') == 'api_key_query' %}selected{% endif %}>API Key (query)</option>
+            </select>
+          </div>
+          <div class="col-md-3 auth-field auth-basic" {% if ac.get('auth_type') != 'basic' %}style="display:none"{% endif %}>
+            <label class="form-label">Usuario</label>
+            <input type="text" class="form-control" id="api_auth_username" value="{{ auth_c.get('username','') }}">
+          </div>
+          <div class="col-md-3 auth-field auth-basic" {% if ac.get('auth_type') != 'basic' %}style="display:none"{% endif %}>
+            <label class="form-label">Contraseña <small class="text-muted">(vacío = no cambiar)</small></label>
+            <input type="password" class="form-control" id="api_auth_password" placeholder="••••••••">
+          </div>
+          <div class="col-md-6 auth-field auth-bearer" {% if ac.get('auth_type') != 'bearer' %}style="display:none"{% endif %}>
+            <label class="form-label">Bearer Token <small class="text-muted">(vacío = no cambiar)</small></label>
+            <input type="password" class="form-control" id="api_auth_token" placeholder="Token...">
+          </div>
+          <div class="col-md-3 auth-field auth-api_key_header auth-api_key_query" {% if ac.get('auth_type') not in ('api_key_header','api_key_query') %}style="display:none"{% endif %}>
+            <label class="form-label">Nombre del parámetro</label>
+            <input type="text" class="form-control" id="api_auth_key_name" value="{{ auth_c.get('header_name', auth_c.get('param_name','X-API-Key')) }}">
+          </div>
+          <div class="col-md-3 auth-field auth-api_key_header auth-api_key_query" {% if ac.get('auth_type') not in ('api_key_header','api_key_query') %}style="display:none"{% endif %}>
+            <label class="form-label">API Key <small class="text-muted">(vacío = no cambiar)</small></label>
+            <input type="password" class="form-control" id="api_auth_api_key" placeholder="••••••••">
+          </div>
+
+          <div class="col-md-2">
+            <label class="form-label">Timeout (seg)</label>
+            <input type="number" class="form-control" id="api_timeout" value="{{ ac.get('timeout_seconds', 30) }}" min="5" max="300">
+          </div>
+          <div class="col-md-2">
+            <label class="form-label">Reintentos</label>
+            <input type="number" class="form-control" id="api_retry_count" value="{{ ac.get('retry_count', 2) }}" min="0" max="5">
+          </div>
+          <div class="col-md-2">
+            <label class="form-label">Delay entre reintentos (seg)</label>
+            <input type="number" class="form-control" id="api_retry_delay" value="{{ ac.get('retry_delay_seconds', 5) }}" min="1" max="60">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Modo payload</label>
+            <select class="form-select" id="api_payload_mode" onchange="updatePayloadHelp()">
+              <option value="raw_extracted_json" {% if ac.get('payload_mode','raw_extracted_json') == 'raw_extracted_json' %}selected{% endif %}>JSON extraído (tal cual)</option>
+              <option value="templated_payload" {% if ac.get('payload_mode') == 'templated_payload' %}selected{% endif %}>Template con campos</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Códigos HTTP de éxito</label>
+            <input type="text" class="form-control" id="api_success_codes" value="{{ ac.get('success_status_codes', [200,201]) | join(', ') }}" placeholder="200, 201">
+            <div class="form-text">Separados por coma</div>
+          </div>
+
+          <div class="col-md-6">
+            <label class="form-label">Headers adicionales (JSON object)</label>
+            <textarea class="form-control font-monospace" id="api_headers" rows="3" spellcheck="false">{{ ac.get('headers', {'Content-Type': 'application/json'}) | tojson(indent=2) }}</textarea>
+            <div id="apiHeadersError" class="text-danger small mt-1"></div>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Query params adicionales (JSON object)</label>
+            <textarea class="form-control font-monospace" id="api_query_params" rows="3" spellcheck="false">{{ ac.get('query_params', {}) | tojson(indent=2) }}</textarea>
+            <div id="apiQueryError" class="text-danger small mt-1"></div>
+          </div>
+          <div class="col-12" id="payloadTemplateSection">
+            <label class="form-label fw-semibold">
+              Payload template
+              <small class="text-muted fw-normal ms-1">— solo cuando modo = "Template con campos"</small>
+            </label>
+            <div id="payloadTemplateHelp" class="alert alert-info py-2 small mb-2">
+              <strong>Placeholders disponibles:</strong>
+              <code class="ms-2">{{"{{"}}extracted_json{{"}}"}}</code> → JSON completo extraído &nbsp;|&nbsp;
+              <code>{{"{{"}}invoice_number{{"}}"}}</code> → campo específico &nbsp;|&nbsp;
+              <code>{{"{{"}}supplier.cuit{{"}}"}}</code> → campo anidado<br>
+              <strong>Ejemplo para JDE Orchestrator:</strong>
+              <code class="d-block mt-1">{"inputs": [{"promptName": "MiOrch", "data": {"factura": {{"{{"}}extracted_json{{"}}"}} }}]}</code>
+            </div>
+            <textarea class="form-control font-monospace" id="api_payload_template" rows="6" spellcheck="false" placeholder='{"inputs": [{"promptName": "ORCH_NAME", "data": {{"{{"}}extracted_json{{"}}"}} }]}'>{{ ac.get('payload_template','') }}</textarea>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== Notificaciones ==================== -->
+      <div class="tab-pane fade config-tab-pane" id="tabNotif">
+        {% set nc = config.get('notification_config', {}) %}
+        <div class="config-section-title"><i class="bi bi-bell me-1"></i>Notificaciones por email</div>
+        <div class="row g-3">
+          <div class="col-md-3">
+            <label class="form-label">Notificaciones</label>
+            <select class="form-select" id="notif_enabled">
+              <option value="true" {% if nc.get('enabled', False) %}selected{% endif %}>Habilitadas</option>
+              <option value="false" {% if not nc.get('enabled', False) %}selected{% endif %}>Deshabilitadas</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Nivel de detalle</label>
+            <select class="form-select" id="notif_detail_level">
+              <option value="basic" {% if nc.get('detail_level') == 'basic' %}selected{% endif %}>Básico</option>
+              <option value="medium" {% if nc.get('detail_level','medium') == 'medium' %}selected{% endif %}>Medio</option>
+              <option value="full_debug" {% if nc.get('detail_level') == 'full_debug' %}selected{% endif %}>Debug completo</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Destinatarios (To) — uno por línea</label>
+            <textarea class="form-control" id="notif_to_emails" rows="2" placeholder="usuario@dominio.com">{{ nc.get('to_emails', []) | join('\n') }}</textarea>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">CC — uno por línea</label>
+            <textarea class="form-control" id="notif_cc_emails" rows="2" placeholder="cc@dominio.com (opcional)">{{ nc.get('cc_emails', []) | join('\n') }}</textarea>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">BCC — uno por línea</label>
+            <textarea class="form-control" id="notif_bcc_emails" rows="2" placeholder="bcc@dominio.com (opcional)">{{ nc.get('bcc_emails', []) | join('\n') }}</textarea>
+          </div>
+          <div class="col-12">
+            <div class="config-section-title mt-2">Cuándo notificar</div>
+            <div class="d-flex flex-wrap gap-3">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="notif_on_success" {% if nc.get('notify_on_success', False) %}checked{% endif %}>
+                <label class="form-check-label" for="notif_on_success"><i class="bi bi-check-circle text-success me-1"></i>Completado exitosamente</label>
+              </div>
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="notif_on_validation_error" {% if nc.get('notify_on_validation_error', False) %}checked{% endif %}>
+                <label class="form-check-label" for="notif_on_validation_error"><i class="bi bi-exclamation-triangle text-warning me-1"></i>Error de validación</label>
+              </div>
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="notif_on_processing_error" {% if nc.get('notify_on_processing_error', False) %}checked{% endif %}>
+                <label class="form-check-label" for="notif_on_processing_error"><i class="bi bi-x-circle text-danger me-1"></i>Error de procesamiento</label>
+              </div>
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="notif_on_delivery_error" {% if nc.get('notify_on_delivery_error', False) %}checked{% endif %}>
+                <label class="form-check-label" for="notif_on_delivery_error"><i class="bi bi-wifi-off text-danger me-1"></i>Error de envío a API</label>
+              </div>
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="notif_on_duplicate" {% if nc.get('notify_on_duplicate', False) %}checked{% endif %}>
+                <label class="form-check-label" for="notif_on_duplicate"><i class="bi bi-copy text-info me-1"></i>Duplicado detectado</label>
+              </div>
+            </div>
+          </div>
+          <div class="col-12">
+            <div class="config-section-title mt-2">Adjuntos en la notificación</div>
+            <div class="d-flex flex-wrap gap-3">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="notif_attach_pdf" {% if nc.get('attach_original_pdf', False) %}checked{% endif %}>
+                <label class="form-check-label" for="notif_attach_pdf">PDF original</label>
+              </div>
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="notif_attach_json" {% if nc.get('attach_generated_json', False) %}checked{% endif %}>
+                <label class="form-check-label" for="notif_attach_json">JSON generado</label>
+              </div>
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="notif_include_api_response" {% if nc.get('include_api_response', False) %}checked{% endif %}>
+                <label class="form-check-label" for="notif_include_api_response">Respuesta de la API</label>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== Perfil de documento ==================== -->
+      <div class="tab-pane fade config-tab-pane" id="tabProfile">
+        {% set dp = config.get('document_profile', {}) %}
+        <div class="config-section-title"><i class="bi bi-file-earmark-text me-1"></i>Perfil del documento</div>
+        <div class="row g-3">
+          <div class="col-md-4">
+            <label class="form-label">Nombre del tipo</label>
+            <input type="text" class="form-control" id="dp_type_name" value="{{ dp.get('document_type_name','') }}" placeholder="Factura electrónica">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Idioma esperado</label>
+            <select class="form-select" id="dp_language">
+              <option value="es" {% if dp.get('expected_language','es') == 'es' %}selected{% endif %}>Español</option>
+              <option value="en" {% if dp.get('expected_language') == 'en' %}selected{% endif %}>Inglés</option>
+              <option value="pt" {% if dp.get('expected_language') == 'pt' %}selected{% endif %}>Portugués</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Múltiples PDFs por mail</label>
+            <select class="form-select" id="dp_allow_multiple_pdfs">
+              <option value="true" {% if dp.get('allow_multiple_pdfs_per_email', True) %}selected{% endif %}>Sí (procesar todos)</option>
+              <option value="false" {% if not dp.get('allow_multiple_pdfs_per_email', True) %}selected{% endif %}>No (solo el primero)</option>
+            </select>
+          </div>
+          <div class="col-md-5">
+            <label class="form-label">Descripción breve</label>
+            <input type="text" class="form-control" id="dp_description" value="{{ dp.get('description','') }}">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Contexto de negocio</label>
+            <textarea class="form-control" id="dp_business_context" rows="3">{{ dp.get('business_context','') }}</textarea>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Instrucciones generales para el LLM</label>
+            <textarea class="form-control" id="dp_llm_instructions" rows="3">{{ dp.get('llm_general_instructions','') }}</textarea>
+          </div>
+          <div class="col-12">
+            <label class="form-label">
+              Schema de campos de salida (JSON)
+              <small class="text-muted ms-1">— define qué extrae el LLM del documento</small>
+            </label>
+            <textarea class="form-control font-monospace" id="output_schema_json" rows="16" spellcheck="false">{{ config.get('output_schema', {}) | tojson(indent=2) }}</textarea>
+            <div id="outputSchemaError" class="text-danger small mt-1"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== General ==================== -->
+      <div class="tab-pane fade config-tab-pane" id="tabGeneral">
+        {% set go = config.get('general_options', {}) %}
+        <div class="config-section-title"><i class="bi bi-sliders me-1"></i>Opciones generales del pipeline</div>
+        <div class="row g-3">
+          <div class="col-md-4">
+            <label class="form-label">Detección de duplicados</label>
+            <select class="form-select" id="go_duplicate_detection">
+              <option value="true" {% if go.get('duplicate_detection_enabled', True) %}selected{% endif %}>Habilitada (SHA-256)</option>
+              <option value="false" {% if not go.get('duplicate_detection_enabled', True) %}selected{% endif %}>Deshabilitada</option>
+            </select>
+            <div class="form-text">Rechaza PDFs ya procesados comparando SHA-256.</div>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Permitir envío real desde prueba manual</label>
+            <select class="form-select" id="go_allow_manual_real_send">
+              <option value="true" {% if go.get('allow_manual_real_send', True) %}selected{% endif %}>Sí</option>
+              <option value="false" {% if not go.get('allow_manual_real_send', True) %}selected{% endif %}>No (solo simulado)</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Modo predeterminado de prueba manual</label>
+            <select class="form-select" id="go_default_manual_mode">
+              <option value="simulate" {% if go.get('default_manual_send_mode','simulate') == 'simulate' %}selected{% endif %}>Simulado (no envía a API)</option>
+              <option value="real" {% if go.get('default_manual_send_mode') == 'real' %}selected{% endif %}>Real (envía a API)</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Conservar archivos en disco</label>
+            <select class="form-select" id="go_keep_files">
+              <option value="true" {% if go.get('keep_files_on_disk', True) %}selected{% endif %}>Sí (PDFs y JSONs)</option>
+              <option value="false" {% if not go.get('keep_files_on_disk', True) %}selected{% endif %}>No (borrar después)</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Tamaño máximo de PDF (MB)</label>
+            <input type="number" class="form-control" id="go_max_pdf_size_mb" value="{{ go.get('max_pdf_size_mb', 20) }}" min="1" max="100">
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== JSON avanzado ==================== -->
+      <div class="tab-pane fade config-tab-pane" id="tabJson">
+        <div class="alert alert-warning d-flex gap-2 align-items-start mb-3">
+          <i class="bi bi-exclamation-triangle-fill flex-shrink-0 mt-1"></i>
+          <div>Modo avanzado. Editá el JSON completo directamente. Usá las pestañas anteriores para edición simple y segura.</div>
+        </div>
+        <form method="POST" action="/config" id="jsonForm">
+          <textarea name="config_json" id="configJsonTextarea" class="form-control font-monospace" rows="32" spellcheck="false">{{ config_json }}</textarea>
+          <div id="jsonError" class="text-danger small mt-1"></div>
+          <button type="submit" class="btn btn-warning mt-3" onclick="return validateJsonRaw()">
+            <i class="bi bi-floppy me-1"></i>Guardar JSON raw
+          </button>
+        </form>
+      </div>
+
+    </div><!-- tab-content -->
+
+    <div class="d-flex justify-content-between align-items-center mt-4 pt-3 border-top">
+      <div class="text-muted small"><i class="bi bi-info-circle me-1"></i>Los campos de contraseña vacíos preservan el valor guardado.</div>
+      <button type="button" class="btn btn-primary px-4" onclick="submitConfig()">
+        <i class="bi bi-floppy me-1"></i>Guardar configuración
+      </button>
+    </div>
+
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+const currentConfig = {{ config_json | safe }};
+
+function parseEmails(text) {
+  return text.split(/[\n,;]+/).map(s => s.trim()).filter(Boolean);
+}
+function parseCodes(text) {
+  return text.split(/[\s,;]+/).map(s => parseInt(s.trim())).filter(n => !isNaN(n));
+}
+function parseJsonField(id, errorId) {
+  var val = document.getElementById(id).value.trim();
+  try {
+    var parsed = JSON.parse(val);
+    if (errorId) document.getElementById(errorId).textContent = '';
+    return parsed;
+  } catch(e) {
+    if (errorId) document.getElementById(errorId).textContent = 'JSON inválido: ' + e.message;
+    return null;
+  }
+}
+
+function updatePayloadHelp() {
+  var mode = document.getElementById('api_payload_mode').value;
+  var section = document.getElementById('payloadTemplateSection');
+  if (section) section.style.opacity = mode === 'templated_payload' ? '1' : '0.4';
+}
+document.addEventListener('DOMContentLoaded', updatePayloadHelp);
+
+function updateAuthFields() {
+  var type = document.getElementById('api_auth_type').value;
+  document.querySelectorAll('.auth-field').forEach(el => el.style.display = 'none');
+  document.querySelectorAll('.auth-' + type).forEach(el => el.style.display = '');
+}
+
+function buildConfig() {
+  var cfg = JSON.parse(JSON.stringify(currentConfig));
+
+  // --- IMAP ---
+  cfg.mail_config = cfg.mail_config || {};
+  cfg.mail_config.imap_host = document.getElementById('imap_host').value;
+  cfg.mail_config.imap_port = parseInt(document.getElementById('imap_port').value) || 993;
+  cfg.mail_config.imap_use_ssl = document.getElementById('imap_use_ssl').value === 'true';
+  cfg.mail_config.imap_username = document.getElementById('imap_username').value;
+  var imapPass = document.getElementById('imap_password').value;
+  if (imapPass) cfg.mail_config.imap_password = imapPass;
+  cfg.mail_config.imap_folder = document.getElementById('imap_folder').value || 'INBOX';
+  cfg.mail_config.processed_folder_name = document.getElementById('imap_processed_folder').value;
+  cfg.mail_config.error_folder_name = document.getElementById('imap_error_folder').value;
+  cfg.mail_config.mark_as_read_after_processing = document.getElementById('mark_as_read').value === 'true';
+
+  // --- SMTP ---
+  cfg.smtp_config = cfg.smtp_config || {};
+  cfg.smtp_config.smtp_host = document.getElementById('smtp_host').value;
+  cfg.smtp_config.smtp_port = parseInt(document.getElementById('smtp_port').value) || 465;
+  cfg.smtp_config.smtp_use_ssl = document.getElementById('smtp_use_ssl').value === 'true';
+  cfg.smtp_config.smtp_username = document.getElementById('smtp_username').value;
+  var smtpPass = document.getElementById('smtp_password').value;
+  if (smtpPass) cfg.smtp_config.smtp_password = smtpPass;
+  cfg.smtp_config.from_email = document.getElementById('smtp_from_email').value;
+
+  // --- API ---
+  cfg.api_config = cfg.api_config || {};
+  cfg.api_config.base_url = document.getElementById('api_base_url').value;
+  cfg.api_config.endpoint_path = document.getElementById('api_endpoint_path').value;
+  cfg.api_config.http_method = document.getElementById('api_http_method').value;
+  cfg.api_config.payload_mode = document.getElementById('api_payload_mode').value;
+  cfg.api_config.timeout_seconds = parseInt(document.getElementById('api_timeout').value) || 30;
+  cfg.api_config.retry_count = parseInt(document.getElementById('api_retry_count').value) || 2;
+  cfg.api_config.retry_delay_seconds = parseInt(document.getElementById('api_retry_delay').value) || 5;
+  cfg.api_config.success_status_codes = parseCodes(document.getElementById('api_success_codes').value);
+  if (!cfg.api_config.success_status_codes.length) cfg.api_config.success_status_codes = [200, 201];
+  cfg.api_config.payload_template = document.getElementById('api_payload_template').value;
+
+  var headers = parseJsonField('api_headers', 'apiHeadersError');
+  if (headers === null) return null;
+  cfg.api_config.headers = headers;
+
+  var qp = parseJsonField('api_query_params', 'apiQueryError');
+  if (qp === null) return null;
+  cfg.api_config.query_params = qp;
+
+  var authType = document.getElementById('api_auth_type').value;
+  cfg.api_config.auth_type = authType;
+  cfg.api_config.auth_config = cfg.api_config.auth_config || {};
+  if (authType === 'basic') {
+    cfg.api_config.auth_config.username = document.getElementById('api_auth_username').value;
+    var apiPass = document.getElementById('api_auth_password').value;
+    if (apiPass) cfg.api_config.auth_config.password = apiPass;
+  } else if (authType === 'bearer') {
+    var bt = document.getElementById('api_auth_token').value;
+    if (bt) cfg.api_config.auth_config.token = bt;
+  } else if (authType === 'api_key_header') {
+    cfg.api_config.auth_config.header_name = document.getElementById('api_auth_key_name').value;
+    var ak = document.getElementById('api_auth_api_key').value;
+    if (ak) cfg.api_config.auth_config.api_key = ak;
+  } else if (authType === 'api_key_query') {
+    cfg.api_config.auth_config.param_name = document.getElementById('api_auth_key_name').value;
+    var ak2 = document.getElementById('api_auth_api_key').value;
+    if (ak2) cfg.api_config.auth_config.api_key = ak2;
+  }
+
+  // --- Notifications ---
+  cfg.notification_config = cfg.notification_config || {};
+  cfg.notification_config.enabled = document.getElementById('notif_enabled').value === 'true';
+  cfg.notification_config.detail_level = document.getElementById('notif_detail_level').value;
+  cfg.notification_config.to_emails = parseEmails(document.getElementById('notif_to_emails').value);
+  cfg.notification_config.cc_emails = parseEmails(document.getElementById('notif_cc_emails').value);
+  cfg.notification_config.bcc_emails = parseEmails(document.getElementById('notif_bcc_emails').value);
+  cfg.notification_config.notify_on_success = document.getElementById('notif_on_success').checked;
+  cfg.notification_config.notify_on_validation_error = document.getElementById('notif_on_validation_error').checked;
+  cfg.notification_config.notify_on_processing_error = document.getElementById('notif_on_processing_error').checked;
+  cfg.notification_config.notify_on_delivery_error = document.getElementById('notif_on_delivery_error').checked;
+  cfg.notification_config.notify_on_duplicate = document.getElementById('notif_on_duplicate').checked;
+  cfg.notification_config.attach_original_pdf = document.getElementById('notif_attach_pdf').checked;
+  cfg.notification_config.attach_generated_json = document.getElementById('notif_attach_json').checked;
+  cfg.notification_config.include_api_response = document.getElementById('notif_include_api_response').checked;
+
+  // --- Document profile ---
+  cfg.document_profile = cfg.document_profile || {};
+  cfg.document_profile.document_type_name = document.getElementById('dp_type_name').value;
+  cfg.document_profile.expected_language = document.getElementById('dp_language').value;
+  cfg.document_profile.allow_multiple_pdfs_per_email = document.getElementById('dp_allow_multiple_pdfs').value === 'true';
+  cfg.document_profile.description = document.getElementById('dp_description').value;
+  cfg.document_profile.business_context = document.getElementById('dp_business_context').value;
+  cfg.document_profile.llm_general_instructions = document.getElementById('dp_llm_instructions').value;
+
+  // output_schema is at root level
+  var os = parseJsonField('output_schema_json', 'outputSchemaError');
+  if (os === null) return null;
+  cfg.output_schema = os;
+
+  // --- General options ---
+  cfg.general_options = cfg.general_options || {};
+  cfg.general_options.duplicate_detection_enabled = document.getElementById('go_duplicate_detection').value === 'true';
+  cfg.general_options.allow_manual_real_send = document.getElementById('go_allow_manual_real_send').value === 'true';
+  cfg.general_options.default_manual_send_mode = document.getElementById('go_default_manual_mode').value;
+  cfg.general_options.keep_files_on_disk = document.getElementById('go_keep_files').value === 'true';
+  cfg.general_options.max_pdf_size_mb = parseInt(document.getElementById('go_max_pdf_size_mb').value) || 20;
+
+  return cfg;
+}
+
+function submitConfig() {
+  var cfg = buildConfig();
+  if (!cfg) return;
+  document.getElementById('configJsonHidden').value = JSON.stringify(cfg);
+  document.getElementById('masterForm').submit();
+}
+
+function validateJsonRaw() {
+  try {
+    JSON.parse(document.getElementById('configJsonTextarea').value);
+    document.getElementById('jsonError').textContent = '';
+    return true;
+  } catch(e) {
+    document.getElementById('jsonError').textContent = 'JSON inválido: ' + e.message;
+    return false;
+  }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  // JSON textarea live validation
+  var ta = document.getElementById('configJsonTextarea');
+  if (ta) ta.addEventListener('input', function() {
+    try { JSON.parse(this.value); document.getElementById('jsonError').textContent = ''; }
+    catch(e) { document.getElementById('jsonError').textContent = 'JSON inválido: ' + e.message; }
+  });
+  // output_schema live validation
+  var os = document.getElementById('output_schema_json');
+  if (os) os.addEventListener('input', function() {
+    try { JSON.parse(this.value); document.getElementById('outputSchemaError').textContent = ''; }
+    catch(e) { document.getElementById('outputSchemaError').textContent = 'JSON inválido: ' + e.message; }
+  });
+  // api headers / query live validation
+  ['api_headers', 'api_query_params'].forEach(function(id) {
+    var el = document.getElementById(id);
+    var errId = id === 'api_headers' ? 'apiHeadersError' : 'apiQueryError';
+    if (el) el.addEventListener('input', function() {
+      try { JSON.parse(this.value); document.getElementById(errId).textContent = ''; }
+      catch(e) { document.getElementById(errId).textContent = 'JSON inválido: ' + e.message; }
+    });
+  });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,10 @@
+{% if flashes %}
+  <div class="container-fluid mt-2">
+    {% for f in flashes %}
+      <div class="alert alert-{{ f.category }} alert-dismissible fade show mb-1" role="alert">
+        {{ f.message }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+      </div>
+    {% endfor %}
+  </div>
+{% endif %}
